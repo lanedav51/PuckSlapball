@@ -1,0 +1,11 @@
+<Project>
+  <Import Project="..\common.props" />
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <PropertyGroup>
+    <AssemblyName>JyfrlsSlapballClient</AssemblyName>
+    <RootNamespace>Slapball.Client</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup><Compile Include="*.cs" /><EmbeddedResource Include="applause.pcm" LogicalName="applause.pcm" /></ItemGroup>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+  <Import Project="..\common.targets" />
+</Project>

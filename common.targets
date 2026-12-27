@@ -1,0 +1,13 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Shared\*.cs" />
+    <GameLib Include="Puck;Puck.Core;Unity.Scripting;0Harmony;Newtonsoft.Json;Unity.Netcode.Runtime;Unity.Collections;Unity.InputSystem;UnityEngine;UnityEngine.CoreModule;UnityEngine.PhysicsModule;UnityEngine.AudioModule;UnityEngine.IMGUIModule;UnityEngine.TextRenderingModule;UnityEngine.ParticleSystemModule" />
+    <Reference Include="@(GameLib)"><HintPath>$(PuckManaged)\%(Identity).dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <!-- Puck loads the first .dll in Plugins/<name>/B<build>/, so each mod is one file. -->
+  <Target Name="Pack" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildThisFileDirectory)dist\$(AssemblyName)\B1692" />
+    <Message Importance="high" Text="Built dist\$(AssemblyName)\B1692\$(TargetFileName)" />
+    <Copy Condition="'$(Install)' == 'true'" SourceFiles="$(TargetPath)" DestinationFolder="$(PuckDir)\Plugins\$(AssemblyName)\B1692" ContinueOnError="WarnAndContinue" />
+  </Target>
+</Project>

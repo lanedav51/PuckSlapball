@@ -1,0 +1,17 @@
+<Project>
+  <Import Project="..\common.props" />
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <PropertyGroup>
+    <AssemblyName>JyfrlsSlapballServer</AssemblyName>
+    <RootNamespace>Slapball.Server</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup><Compile Include="*.cs" /></ItemGroup>
+  <!-- dotnet build -p:TestBots=true: bots that play by themselves and log it. Never for players. -->
+  <PropertyGroup Condition="'$(TestBots)' == 'true'">
+    <DefineConstants>$(DefineConstants);TESTBOTS</DefineConstants>
+    <AssemblyName>SlapballServerTest</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TestBots)' == 'true'"><Compile Include="../tests/ingame/*.cs;../Client/*.cs" /><EmbeddedResource Include="../Client/applause.pcm" LogicalName="applause.pcm" /></ItemGroup>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+  <Import Project="..\common.targets" />
+</Project>

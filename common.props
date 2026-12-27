@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>13</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Version>0.1.0</Version>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DebugType>none</DebugType>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <PuckDir Condition="'$(PuckDir)' == '' and '$(PUCK_DIR)' != ''">$(PUCK_DIR)</PuckDir>
+    <PuckDir Condition="'$(PuckDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Puck</PuckDir>
+    <PuckManaged>$(PuckDir)\Puck_Data\Managed</PuckManaged>
+  </PropertyGroup>
+</Project>
