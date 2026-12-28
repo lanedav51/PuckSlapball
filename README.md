@@ -31,6 +31,8 @@ Join Red or Blue, and the menu comes up. Whoever's been there longest picks (the
 - **Game**: 1, 3, 5, 7 or 9 innings, and whether you start batting or pitching. With players on both sides, it's which side bats first.
 - **Hitting**: Easy, Normal or Hard, for players only. Easy lets you swing well over or under the ball and still hit it; on Hard the bat's only as big as it looks, and the pitching's faster with more break.
 - **Practice**: batting or pitching, for as long as you like.
+
+With more than one of you there, whoever's choosing has 20 seconds (`MenuClock`), and then it starts as it was set up.
 - **Challenge**: Home Run Derby (any swing that isn't a home run is an out, and you get ten) or Strikeout Challenge (ten batters, each better than the last). With more than one of you, you take turns. Your best is kept in `Slapball/records.json`.
 
 In a game, five runs up after a full inning ends it early, and level at the end is a tie.

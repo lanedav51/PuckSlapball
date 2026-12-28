@@ -122,6 +122,7 @@ namespace Slapball.Server
     {
         public bool AutoStart = true;        // turn into a ballpark by itself (dedicated servers only)
         public int Innings = 3;
+        public float MenuClock = 20f;        // s to pick what to play when there's more than one of you; 0 waits for ever
         public int Hitting = 1;              // what the menu starts on: 0 easy, 1 normal, 2 hard
         public int Mercy = 5;                // runs ahead after a full inning that ends it; 0 plays on
         public bool ExtraInnings = false;    // otherwise level at the end is a tie

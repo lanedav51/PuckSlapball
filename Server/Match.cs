@@ -39,6 +39,8 @@ namespace Slapball.Server
         private static int told;                    // where the runner was heading when the players last heard
 
         public static Setup Setup { get; private set; }
+        /// <summary>Who asked for this mode, if anybody did (the mode switcher says): the choosing's theirs.</summary>
+        public static ulong Host { get; set; } = Protocol.Nobody;
         private static readonly List<Entry> entries = new List<Entry>();
         public static IReadOnlyList<Entry> Entries => entries;
         private static int up = -1;                 // whose go at the challenge it is
@@ -113,6 +115,7 @@ namespace Slapball.Server
             get
             {
                 if (Stage == Stage.Menu && Time.time - menuSince > 45f) return Protocol.Nobody;
+                if (Host != Protocol.Nobody && Net.Hears(Host) && skaters.Exists(s => s.Id == Host)) return Host;
                 ulong first = Protocol.Nobody;
                 foreach (var s in skaters) if (s.Id < first && Net.Hears(s.Id)) first = s.Id;
                 return first;
@@ -230,6 +233,8 @@ namespace Slapball.Server
                     }
                     // Nobody here can see the menu: just play.
                     if (Time.time - menuSince > 8f && !skaters.Exists(s => Net.Hears(s.Id))) Begin(Usual);
+                    // With others waiting on it, whoever's choosing doesn't have all day.
+                    else if (Rules.Now.MenuClock > 0f && skaters.Count > 1 && Time.time - menuSince > Rules.Now.MenuClock) Begin(Usual);
                     break;
                 case Stage.Ready:
                     if (skaters.Count == 0) { OpenMenu(); break; }
