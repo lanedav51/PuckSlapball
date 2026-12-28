@@ -16,6 +16,7 @@ namespace Slapball.Server
         public Role Role;
         public bool Placed;
         public Vector3 Station;                 // park space
+        public Vector2 Spot;                    // m a batter has moved from the station: towards the plate, and up the field
         public Quaternion Facing = Quaternion.identity;
         public PlayerHandedness Hand;           // when they were placed
         public BatLine Before, Now;             // park space
@@ -45,6 +46,19 @@ namespace Slapball.Server
         public bool Ready => Player != null && Body != null && Stick != null && Body.Rigidbody != null && Stick.Rigidbody != null;
         public Vector3 Position => Field.ToPark(Body.Rigidbody.position);
         public Vector3 EndVelocity(float dt) => (Now.End - Before.End) / dt;
+
+        /// <summary>
+        /// Where a batter stands in the box. The keys move it and it stays there, from pitch to pitch and at bat to at bat.
+        /// It's kept as towards the plate, not left or right, so it's the same distance off it from either side.
+        /// </summary>
+        public Vector3 Stance => Station + new Vector3(Spot.x * Side, 0f, Spot.y);
+
+        public void MoveInBox(Vector2 keys, float dt)
+        {
+            const float pace = 0.8f;   // m/s: a tap's a few centimetres
+            Spot.x = Mathf.Clamp(Spot.x + keys.x * Side * pace * dt, -Shuffle.x, Shuffle.x);
+            Spot.y = Mathf.Clamp(Spot.y + keys.y * pace * dt, -Shuffle.y, Shuffle.y);
+        }
 
         /// <summary>How far they can shuffle from their spot, side to side and up and down the field; none for fielders, who run free.</summary>
         public Vector2 Shuffle => Role == Role.Batter ? new Vector2(0.5f, 0.45f) : Role == Role.Pitcher ? new Vector2(0.8f, 0.2f) : new Vector2(1.2f, 0.8f);
@@ -97,7 +111,7 @@ namespace Slapball.Server
             Facing = facing;
             Hand = Player.Handedness;
             Placed = true;
-            Vector3 world = Field.ToWorld(at);
+            Vector3 world = Field.ToWorld(role == Role.Batter ? Stance : at);
             if (Player.PlayerPosition != null) world.y = Player.PlayerPosition.transform.position.y;
             Player.Server_SpawnCharacter(world, facing, PlayerRole.Attacker);
             Refresh();
@@ -149,8 +163,8 @@ namespace Slapball.Server
     }
 
     /// <summary>
-    /// Running instead of skating. The batter, the pitcher and the dugout keep to their spots and can only shuffle; a
-    /// fielder turns with left and right and runs with forward and back.
+    /// Running instead of skating. The pitcher and the dugout keep to their spots and can only shuffle; the batter
+    /// moves about the box and stays where they stop; a fielder turns with left and right and runs with forward and back.
     /// </summary>
     [HarmonyPatch(typeof(Movement), "FixedUpdate")]
     internal static class MovementPatch
@@ -185,9 +199,18 @@ namespace Slapball.Server
             else
             {
                 turn = Vector3.SignedAngle(forward, s.Facing * Vector3.forward, Vector3.up) * Mathf.Deg2Rad * 9f;
-                // The batter and the pitcher see the field from opposite ends, so the keys go the way each one's screen does.
-                float way = s.Role == Role.Pitcher ? -1f : 1f;
-                var to = s.Station + new Vector3(keys.x * s.Shuffle.x, 0f, keys.y * s.Shuffle.y) * way - s.Position;
+                Vector3 to;
+                if (s.Role == Role.Batter)
+                {
+                    if (Match.Stage == Stage.Ready || Match.Stage == Stage.Pitch) s.MoveInBox(keys, dt);   // on the menu they're picking things
+                    to = s.Stance - s.Position;
+                }
+                else
+                {
+                    // The batter and the pitcher see the field from opposite ends, so the keys go the way each one's screen does.
+                    float way = s.Role == Role.Pitcher ? -1f : 1f;
+                    to = s.Station + new Vector3(keys.x * s.Shuffle.x, 0f, keys.y * s.Shuffle.y) * way - s.Position;
+                }
                 to.y = 0f;
                 wish = Vector3.ClampMagnitude(to * 6f, 3f);
             }

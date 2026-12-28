@@ -51,7 +51,7 @@ namespace Slapball.Client
 
             // Fair ground in mown rings about home, each cut off where it meets the fence.
             const int arcs = 36;
-            for (int ring = 0; ring < 16; ring++)
+            for (int ring = 0; ring < 17; ring++)
             {
                 float near = ring * 4f, far = near + 4f;
                 for (int i = 0; i < arcs; i++)
@@ -222,12 +222,14 @@ namespace Slapball.Client
             // Dugouts: a bench, a back and a flat roof, either side.
             foreach (float side in new[] { -1f, 1f })
             {
-                Vector3 at = new Vector3(side * 21.3f, 0f, -29.5f);
-                s.Box(side > 0f ? BlueSeat : RedSeat, at + new Vector3(side * 0.6f, 0.9f, 0f), new Vector3(0.15f, 1.8f, 9f));
-                s.Box(Bark, at + new Vector3(0f, 0.45f, 0f), new Vector3(0.6f, 0.1f, 8.6f));
-                s.Box(Timber, at + new Vector3(-side * 0.1f, 2.5f, 0f), new Vector3(2.2f, 0.14f, 9.4f));
-                s.Box(Snow, at + new Vector3(-side * 0.1f, 2.64f, 0f), new Vector3(2.3f, 0.18f, 9.5f));
-                foreach (float z in new[] { -4.4f, 4.4f }) s.Box(Steel, at + new Vector3(-side * 1.05f, 1.25f, z), new Vector3(0.12f, 2.5f, 0.12f));
+                Vector3 at = Park.BySideWall(side, 8.5f, 2.1f);
+                var turn = Quaternion.LookRotation(Park.SideWay(side));   // along the wall
+                void Part(Color colour, float x, float y, float z, Vector3 size) => s.Box(colour, at + turn * new Vector3(x * side, y, z), size, turn);
+                Part(side > 0f ? BlueSeat : RedSeat, 0.6f, 0.9f, 0f, new Vector3(0.15f, 1.8f, 9f));
+                Part(Bark, 0f, 0.45f, 0f, new Vector3(0.6f, 0.1f, 8.6f));
+                Part(Timber, -0.1f, 2.5f, 0f, new Vector3(2.2f, 0.14f, 9.4f));
+                Part(Snow, -0.1f, 2.64f, 0f, new Vector3(2.3f, 0.18f, 9.5f));
+                foreach (float z in new[] { -4.4f, 4.4f }) Part(Steel, -1.05f, 1.25f, z, new Vector3(0.12f, 2.5f, 0.12f));
             }
             Vector3 board = Board - Vector3.up * Board.y;
             foreach (float x in new[] { -7f, 7f }) s.Box(Steel, board + new Vector3(x, 4f, 0f), new Vector3(0.6f, 8f, 0.6f));
@@ -271,7 +273,7 @@ namespace Slapball.Client
         {
             var s = new Shapes();
             var lit = new Shapes();
-            foreach (var foot in new[] { new Vector3(-31f, 0f, -30f), new Vector3(31f, 0f, -30f), new Vector3(-31f, 0f, 6f), new Vector3(31f, 0f, 6f), new Vector3(-17f, 0f, 34f), new Vector3(17f, 0f, 34f) })
+            foreach (var foot in new[] { new Vector3(-37f, 0f, -34f), new Vector3(37f, 0f, -34f), new Vector3(-46f, 0f, 13f), new Vector3(46f, 0f, 13f), new Vector3(-23f, 0f, 36f), new Vector3(23f, 0f, 36f) })
             {
                 s.Lathe(Steel, foot, 8, new Vector2(0.4f, 0f), new Vector2(0.22f, 21f));
                 Quaternion turn = Quaternion.LookRotation(new Vector3(0f, 0f, -14f) - foot) * Quaternion.Euler(18f, 0f, 0f);

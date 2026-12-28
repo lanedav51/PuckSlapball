@@ -27,7 +27,7 @@ static class Program
 
     static int Main()
     {
-        TestPark(); TestFlight(); TestPitching(); TestBat(); TestBook(); TestPlays(); TestRating(); Season(); Eased(); Games();
+        TestPark(); TestFlight(); TestPitching(); TestBat(); TestBook(); TestTurns(); TestPlays(); TestRating(); Season(); Eased(); Games();
         Console.WriteLine(failed == 0 ? "All good." : $"{failed} failed.");
         return failed;
     }
@@ -35,10 +35,11 @@ static class Program
     static void TestPark()
     {
         var walls = Park.Walls;
-        Check("walls are inside the network's box", walls.All(w => Mathf.Abs(w.A.x) < 24.5f && Mathf.Abs(w.A.z) < 49f));
+        Check("players are kept inside the network's box, and start there", Park.PlayersReach < 24.5f && walls.All(w => Mathf.Abs(w.A.z) < 49f)
+            && Enumerable.Range(0, 6).All(i => Mathf.Abs(Park.Dugout(true, i).x) < Park.PlayersReach - .5f) && Park.Snowmen.All(s => Mathf.Abs(s.At.x) < Park.PlayersReach - .5f));
         Check("walls face the mound", walls.All(w => Vector3.Dot(Park.Mound - w.A, w.Inward) > 0f));
         Check("walls close up", Enumerable.Range(0, walls.Length).All(i => (walls[i].B - walls[(i + 1) % walls.Length].A).magnitude < 0.01f));
-        Check("fence distances", Mathf.Abs(Park.FenceAt(0) - 64) < .1f && Park.FenceAt(45) is > 32 and < 35, $"centre {Park.FenceAt(0):0}, alley {Park.FenceAt(25):0}, lines {Park.FenceAt(45):0}");
+        Check("fence distances", Mathf.Abs(Park.FenceAt(0) - 67) < .1f && Mathf.Abs(Park.FenceAt(45) - 55) < .1f, $"centre {Units.Distance(Park.FenceAt(0))}, alley {Units.Distance(Park.FenceAt(22.5f))}, lines {Units.Distance(Park.FenceAt(45))}");
         Check("everyone stands inside", Park.Snowmen.Select(s => s.At).Concat(Enumerable.Range(0, 6).SelectMany(i => new[] { Park.Dugout(true, i), Park.Dugout(false, i) }))
             .All(p => walls.All(w => Vector3.Dot(p - w.A, w.Inward) > 1f || !Between(w, p))));
     }
@@ -51,6 +52,7 @@ static class Program
 
     static void TestFlight()
     {
+        var walls = Park.Walls;
         bool Homer(float v, float up, float b)
         {
             var f = Fly(v, up, b);
@@ -59,15 +61,24 @@ static class Program
         }
         Check("38 m/s at 30 degrees clears centre", Homer(38, 30, 0));
         Check("26 m/s doesn't", !Homer(26, 30, 0));
-        Check("a hard liner stays in off the porch wall", !Homer(34, 8, 42));
-        Check("a high fly clears it", Homer(31, 38, 42));
+        Check("a hard liner stays in down the line", !Homer(34, 8, 42));
+        Check("so does a lazy fly", !Homer(24, 38, 42));
+        Check("a well hit one clears it", Homer(33, 32, 42));
+        float shortest = 999;
+        for (int way = -44; way <= 44; way++) for (int up = 15; up < 60; up += 3) for (float v = 20; v < 45; v += .5f)
+        {
+            var f = Fly(v, up, way);
+            while (!f.Outside && !f.Bounced) f.Tick();
+            if (f.Outside && f.LeftOverFence) shortest = Mathf.Min(shortest, Park.FromHome(f.LeftAt));
+        }
+        Check("no cheap home runs", shortest > 54f, $"the shortest leaves {Units.Distance(shortest)} out");
         int leaks = 0, rolling = 0;
         for (int i = 0; i < 4000; i++)
         {
             var f = Fly(R(5, 47), R(-20, 70), R(0, 360));
             for (int k = 0; k < 240 * 30 && !f.Still; k++) f.Tick();
             if (!f.Still) rolling++;
-            if (!f.Outside && (Mathf.Abs(f.Position.x) > 24.1f || f.Position.z < -43.1f || Park.Fair(f.Position) && Park.FromHome(f.Position) > Park.FenceAt(Park.Bearing(f.Position)) + 0.1f)) leaks++;
+            if (!f.Outside && (walls.Any(w => Vector3.Dot(f.Position - w.A, w.Inward) < -.1f) || Park.Fair(f.Position) && Park.FromHome(f.Position) > Park.FenceAt(Park.Bearing(f.Position)) + 0.1f)) leaks++;
         }
         Check("4000 random balls never leak through a wall", leaks == 0, $"{leaks}");
         Check("and all come to rest", rolling == 0, $"{rolling}");
@@ -214,6 +225,22 @@ static class Program
         while (r < 1000 && games < 200) { r += Rating.Change(r, r, games % 4 == 3 ? -2 : 2); games++; }
         Check("winning three in four makes an All-Star", games is > 15 and < 60, $"{games} games");
         Check("nobody goes below nothing, a tie with your equal is nothing", Rating.Change(5, 5, -6) >= -5 && Rating.Change(400, 400, 0) == 0);
+    }
+
+    static void TestTurns()
+    {
+        var t = new Turns();
+        string Line() => string.Join(",", t.Line);
+        t.Sync(new ulong[] { 1, 2, 3 }); t.Done(1);
+        Check("the batting order goes round", Line() == "2,3,1", Line());
+        t.Sync(new ulong[] { 1, 2, 3, 4 });
+        Check("somebody new bats last, and the batter stays up", Line() == "2,3,1,4", Line());
+        t.Sync(new ulong[] { 1, 2, 4 });
+        Check("somebody leaving moves nobody else about", Line() == "2,1,4", Line());
+        t.Sync(new ulong[] { 1, 4 }); t.Done(2);
+        Check("a batter who's left doesn't cost the next one their go", Line() == "1,4", Line());
+        var b = new Scorebook(); bool fresh = !b.Begun; b.Record(Call.Strike);
+        Check("a game's begun from the first strike", fresh && b.Begun);
     }
 
     static int races, safe, tags, caught, plays, hung;
@@ -371,7 +398,7 @@ static class Program
         Series("slugger v rookie    ", .9f, .05f, out _, out float best);
         Console.WriteLine($"     {plays} plays: throws to first {races}, safe {safe / (float)races:P0}; caught {caught / (float)plays:P0}, tagged {tags / (float)plays:P1}; longest {longest:0.0} s, never ended {hung}");
         Check("every play ends, and nobody caught one out of reach", hung == 0 && longest < 25f && farthest < 1.26f, $"{farthest:0.00} m");
-        Check("two to four runs a side whoever's playing", low is > 1.8f and < 4.2f && even is > 1.8f and < 4.2f && high is > 1.8f and < 4.2f);
+        Check("one to four runs a side whoever's playing", low is > 1.1f and < 4.2f && even is > 1.8f and < 4.2f && high is > 1.8f and < 4.2f);   // quick outfielders: rookies don't hit it past them often
         Check("better players win, and not every time", better is > .55f and < .9f && best > better);
     }
 

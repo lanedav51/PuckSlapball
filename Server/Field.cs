@@ -44,6 +44,10 @@ namespace Slapball.Server
                 Vector3 along = w.B - w.A, middle = (w.A + w.B) * 0.5f - w.Inward * (thick * 0.5f);
                 Box("Wall", boards, ToWorld(middle) + Vector3.up * (high * 0.5f), Quaternion.LookRotation(along), new Vector3(thick, high, along.magnitude + thick), slippery);
             }
+            // The network can't say where anybody is past here, so players stop at it. The fence is further out than this in
+            // the corners, which are the snowmen's.
+            foreach (float side in new[] { -1f, 1f })
+                Box("Reach", boards, ToWorld(new Vector3(side * (Park.PlayersReach + 0.5f), high * 0.5f, 0f)), Quaternion.identity, new Vector3(1f, high, 100f), slippery);
             return true;
         }
 

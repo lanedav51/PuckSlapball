@@ -108,6 +108,7 @@ namespace Slapball.Server
             private void Bat(Skater s)
             {
                 float side = s.Side;
+                Shuffle(s);
                 var ball = BallField.GetValue(null) as Flight;
                 var back = new Vector2(8f, 75f * side);
                 if (Match.Stage != Stage.Pitch || ball == null) { if (swingAt < 0f || Match.Stage == Stage.Ready) aim = Vector2.MoveTowards(aim, back, 400f * Time.fixedDeltaTime); return; }
@@ -118,6 +119,31 @@ namespace Slapball.Server
                 float drop = origin.y - Mathf.Clamp(ball.Position.y - 0.62f + miss, -0.2f, 1.6f), pitchDown = Mathf.Atan2(drop, 2.2f) * Mathf.Rad2Deg;
                 aim = swingAt < 0f ? new Vector2(pitchDown, 75f * side) : Vector2.MoveTowards(aim, new Vector2(pitchDown, -60f * side), 900f * Time.fixedDeltaTime);
                 if (ball.Position.z < Park.HomeZ - 1.6f && best > 0f) { Out.Info($"  past the bat: end reached {best:0.0} m/s, bat {s.Now.Knob} to {s.Now.End}"); best = 0f; }
+            }
+
+            private Vector2 keys, stood;
+            private float moveTill, checkAt = -1f;
+            /// <summary>Now and then holds a movement key for a moment, and looks a while later whether it's still where it stopped.</summary>
+            private void Shuffle(Skater s)
+            {
+                if (Match.Stage != Stage.Ready && Match.Stage != Stage.Pitch) { moveTill = 0f; checkAt = -1f; return; }
+                Vector2 off = new Vector2(s.Position.x - s.Stance.x, s.Position.z - s.Stance.z);
+                if (Match.Stage == Stage.Ready && checkAt < 0f)
+                {
+                    if (s.Spot != stood) Out.Warning($"odd: stood at {stood}, now {s.Spot}");
+                    keys = new Vector2(Random.Range(-1, 2), Random.Range(-1, 2));
+                    moveTill = Time.fixedTime + Random.Range(0.1f, 0.5f);
+                    checkAt = moveTill + 0.8f;
+                    Out.Info($"  box: starts at {s.Spot:0.00}, {off.magnitude:0.00} m from it, keys {keys}");
+                }
+                if (Time.fixedTime < moveTill) me.PlayerInput.MoveInput.ServerValue = keys;
+                stood = s.Spot;
+                if (checkAt > 0f && Time.fixedTime > checkAt)
+                {
+                    checkAt = float.MaxValue;
+                    if (off.magnitude > 0.08f) Out.Warning($"odd: {off.magnitude:0.00} m from where it stopped");
+                    else Out.Info($"  box: stayed at {s.Spot:0.00}, {off.magnitude:0.00} m from it");
+                }
             }
 
             private int greed;

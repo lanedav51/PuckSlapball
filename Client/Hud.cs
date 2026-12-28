@@ -339,7 +339,7 @@ namespace Slapball.Client
             string hint;
             switch (View.MyRole)
             {
-                case Role.Batter: hint = "Draw the bat back, then swing the orange part of it through the ball. Movement keys shift you, and the orange marks with you. X changes sides."; break;
+                case Role.Batter: hint = "Draw the bat back, then swing the orange part of it through the ball. Movement keys move you, and you stay there. X changes sides."; break;
                 case Role.Pitcher: hint = Net.Winding ? "Now swing the ball, and let go to throw it!" : "Hold left click, swing the ball, and let go to throw. A faster swing is a faster pitch, and it goes where your hand was."; break;
                 case Role.Fielder: hint = $"Get your glove or yourself to the ball. Hold {Key(InputManager.TrackAction, "left click")} to keep your eyes on it."; break;
                 case Role.Bench: hint = "You're up soon."; break;

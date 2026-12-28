@@ -23,6 +23,9 @@ namespace Slapball
         public bool BatterDone;         // the last call ended the turn at bat
         public int RunsIn;              // runs on the last call
 
+        /// <summary>Something's happened in it that'd be a shame to lose.</summary>
+        public bool Begun => Inning > 1 || Bottom || Balls + Strikes + Outs + Red + Blue + Bases > 0;
+
         public int Bases => (OnFirst ? 1 : 0) | (OnSecond ? 2 : 0) | (OnThird ? 4 : 0);
 
         /// <summary>Writes it down. What comes back is what it amounted to: a third strike is a strikeout.

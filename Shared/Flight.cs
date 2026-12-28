@@ -10,7 +10,7 @@ namespace Slapball
     /// </summary>
     public sealed class Flight
     {
-        public const float Step = 1f / 240f, Radius = 0.11f, Gravity = 9.81f, Drag = 0.0058f;
+        public const float Step = 1f / 240f, Radius = 0.11f, Gravity = 9.81f, Drag = 0.005f;
         private const float GroundBounce = 0.45f, GroundGrip = 0.76f, Roll = 5f, WallBounce = 0.42f;
 
         public Vector3 Position, Velocity;

@@ -19,7 +19,7 @@ namespace Slapball
     /// </summary>
     public sealed class Defence
     {
-        public const float Near = 2.8f, Far = 3.5f;     // m/s after the ball, in the infield and out
+        public const float Near = 2.8f, Far = 4.4f;     // m/s after the ball, in the infield and out
         public const float Slide = 6.5f, React = 0.55f, High = 2.3f, Hand = 1.5f, Hold = 0.45f, ThrowSpeed = 23f;
         /// <summary>Snowmen have cold hands: now and then one drops it, a hard one more often, and it takes this long to pick up again.</summary>
         public const float Fumble = 1.3f;

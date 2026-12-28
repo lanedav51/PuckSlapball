@@ -54,10 +54,11 @@ namespace Slapball
     /// <summary>What a player asks for on the menu, or with its key.</summary>
     public enum Ask : byte { Play, Menu, Skip }
 
-    /// <summary>The messages. Both mods build this file; change the number in the names when the layout changes.</summary>
+    /// <summary>The messages. Both mods build this file; change the number in the names when the layout changes,
+    /// or anything both sides work out for themselves (the flight, the snowmen): an old client would show it wrong.</summary>
     public static class Protocol
     {
-        public const string Down = "Slapball/6", Hello = "Slapball/hello/6", Hands = "Slapball/hands/6", Menu = "Slapball/menu/6";
+        public const string Down = "Slapball/8", Hello = "Slapball/hello/8", Hands = "Slapball/hands/8", Menu = "Slapball/menu/8";
         public const ulong Nobody = ulong.MaxValue;
         public enum Kind : byte { State, Ball, Call }
 

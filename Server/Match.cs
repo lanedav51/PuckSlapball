@@ -29,8 +29,8 @@ namespace Slapball.Server
         private static double ballBegan;
         private static float stageAt, resultLasts, nextSweep;
         private static bool film, swung, crossed, inZone, fair, pausedClock, stopped;
-        private static int redTurn, blueTurn, half;
-        private static ulong wantsMound = Protocol.Nobody;
+        private static readonly Turns redBats = new Turns(), blueBats = new Turns(), redArms = new Turns(), blueArms = new Turns(), hitters = new Turns();
+        private static readonly List<ulong> claims = new List<ulong>();   // who's asked for the mound: one a side, the latest last
 
         private static readonly Defence field = new Defence();
         private static Infield infield = new Infield(field);
@@ -142,7 +142,7 @@ namespace Slapball.Server
             rated = true;
             thrown.Clear();
             lastSpeed = 0f;
-            redTurn = blueTurn = half = 0;
+            foreach (var turns in new[] { redBats, blueBats, redArms, blueArms, hitters }) turns.Clear();
             ball = null;
             film = false;
             entries.Clear();
@@ -287,6 +287,9 @@ namespace Slapball.Server
             if (someoneNew && (Stage == Stage.Pitch || Stage == Stage.InPlay || Stage == Stage.Result)) Assign(false);
         }
 
+        /// <summary>There's a count on the batter, so the two of them see it out: changes wait for the next one.</summary>
+        private static bool MidBat => Scored && Book.Balls + Book.Strikes > 0;
+
         /// <summary>What there are the players for. With only one side here, the computer's the other.</summary>
         private static Mode Wanted(out PlayerTeam empty)
         {
@@ -298,7 +301,9 @@ namespace Slapball.Server
                 case GameKind.Pitching: return Mode.Pitching;
                 case GameKind.Derby: return Mode.Derby;
                 case GameKind.Strikeouts: return Mode.Strikeouts;
-                default: return red && blue ? Mode.Versus : Rules.Now.Computer ? Mode.Computer : Mode.Hitting;
+                default:
+                    if (red && blue && mode == Mode.Computer && MidBat) { empty = computerTeam; return Mode.Computer; }
+                    return red && blue ? Mode.Versus : Rules.Now.Computer ? Mode.Computer : Mode.Hitting;
             }
         }
 
@@ -316,7 +321,11 @@ namespace Slapball.Server
             var next = Wanted(out var empty);
             // The other side's gone home: the Drifts finish it for them, though it no longer counts.
             bool takeOver = was == Mode.Versus && next == Mode.Computer;
-            if (!takeOver) NewGame();
+            // And the other way about: somebody's turned up for the Drifts' side, and plays on from the score as it is.
+            bool relieved = was == Mode.Computer && next == Mode.Versus && Book.Begun;
+            var theirs = computerTeam;
+            if (!takeOver && !relieved) NewGame();
+            if (relieved) rated = false;
             mode = next;
             computerTeam = empty;
             Book.Practice = !Scored;
@@ -332,6 +341,7 @@ namespace Slapball.Server
                 : mode == Mode.Derby ? $"Home Run Derby! Any swing that isn't a home run is an out, and you get {Challenge.Goes}."
                 : mode == Mode.Strikeouts ? $"Strikeout Challenge! {Challenge.Goes} batters, each better than the last. How many can you strike out?"
                 : takeOver ? $"The other side's left, so {them}, take over from here."
+                : relieved ? $"{theirs} has somebody to play for them now, and takes over from the {Computer.Team}. The score stands."
                 : $"Play ball! {Book.Innings} inning{(Book.Innings == 1 ? "" : "s")}, {(mode == Mode.Computer && Batting == computerTeam ? $"the {Computer.Team} bat" : Batting + " bats")} first." + (mode == Mode.Computer ? $" You're up against {them}." : ""));
         }
 
@@ -351,7 +361,7 @@ namespace Slapball.Server
             var inOrder = skaters.OrderBy(s => s.Id).ToList();
             if (Book.Practice)
             {
-                var chosen = inOrder.Find(s => s.Id == wantsMound);
+                var chosen = Claimant(inOrder);
                 if (Setup.Challenge)
                 {
                     var going = up >= 0 && up < entries.Count ? skaters.Find(s => s.Id == entries[up].Id) : null;
@@ -361,14 +371,33 @@ namespace Slapball.Server
                 if (mode == Mode.Pitching) pitcher = chosen ?? inOrder[0];
                 else pitcher = chosen;
                 var rest = pitcher;
-                var hitters = inOrder.Where(s => s != rest).ToList();
-                if (hitters.Count > 0) batter = hitters[redTurn % hitters.Count];
+                hitters.Sync(inOrder.Where(s => s != rest).Select(s => s.Id));
+                batter = First(hitters);
                 return;
             }
-            var bats = inOrder.Where(s => s.Player.Team == Batting).ToList();
-            var fields = inOrder.Where(s => s.Player.Team != Batting).ToList();
-            if (bats.Count > 0) batter = bats[(Book.BlueBats ? blueTurn : redTurn) % bats.Count];
-            if (fields.Count > 0) pitcher = fields.Find(s => s.Id == wantsMound) ?? fields[half / 2 % fields.Count];
+            var red = inOrder.Where(s => s.Player.Team == PlayerTeam.Red).ToList();
+            var blue = inOrder.Where(s => s.Player.Team == PlayerTeam.Blue).ToList();
+            foreach (var turns in new[] { redBats, redArms }) turns.Sync(red.Select(s => s.Id));
+            foreach (var turns in new[] { blueBats, blueArms }) turns.Sync(blue.Select(s => s.Id));
+            // Somebody who's just joined the computer's side waits for it to finish with this batter.
+            var fielding = Book.BlueBats ? PlayerTeam.Red : PlayerTeam.Blue;
+            if (mode != Mode.Computer || Batting != computerTeam) batter = First(Book.BlueBats ? blueBats : redBats);
+            if (mode == Mode.Computer && fielding == computerTeam) return;
+            var fields = Book.BlueBats ? red : blue;
+            pitcher = MidBat && Pitcher != null && fields.Contains(Pitcher) ? Pitcher : Claimant(fields) ?? First(Book.BlueBats ? redArms : blueArms);
+        }
+
+        private static Skater First(Turns turns) => turns.Line.Count == 0 ? null : skaters.Find(s => s.Id == turns.Line[0]);
+
+        /// <summary>Whichever of them asked for the mound last.</summary>
+        private static Skater Claimant(List<Skater> among)
+        {
+            for (int i = claims.Count - 1; i >= 0; i--)
+            {
+                var s = among.Find(x => x.Id == claims[i]);
+                if (s != null) return s;
+            }
+            return null;
         }
 
         private static void Assign(bool recast)
@@ -414,14 +443,16 @@ namespace Slapball.Server
 
         public static string TakeMound(Player player)
         {
-            wantsMound = player.OwnerClientId;
+            // It's a teammate's place this takes: the other side's pitcher is their own business.
+            claims.RemoveAll(id => id == player.OwnerClientId || Book.Practice || skaters.Exists(s => s.Id == id && s.Player.Team == player.Team));
+            claims.Add(player.OwnerClientId);
             if (!Book.Practice && player.Team == Batting) return "You'll pitch when your side's in the field.";
-            return "You're pitching from the next pitch.";
+            return MidBat ? "You're pitching from the next batter." : "You're pitching from the next pitch.";
         }
 
         public static void LeaveMound(Player player)
         {
-            if (wantsMound == player.OwnerClientId) wantsMound = Protocol.Nobody;
+            claims.Remove(player.OwnerClientId);
         }
 
         // ------------------------------------------------------------------ pitching
@@ -757,11 +788,12 @@ namespace Slapball.Server
             string name = Batter != null && Batter.Player != null ? Batter.Player.Username.ToString() : ComputerBats ? "The " + Computer.Team : "";
             if (mode != Mode.Derby) call = Book.Record(call, running.Reached);
             if (up >= 0 && up < entries.Count) words = Tally(call, metres, words);
-            if (Book.BatterDone)
+            if (Book.BatterDone && Batter != null)
             {
-                if (blueUp) blueTurn++; else redTurn++;
+                hitters.Done(Batter.Id);
+                (blueUp ? blueBats : redBats).Done(Batter.Id);
             }
-            if (Book.SideChanged) half++;
+            if (Book.SideChanged && Pitcher != null) (blueUp ? redArms : blueArms).Done(Pitcher.Id);   // a new arm next inning
             ShowScore();
             resultLasts = film ? Slapball.Film.End + 0.3f : call == Call.HomeRun ? (mode == Mode.Derby ? 3.2f : 4.5f) : call == Call.Short ? 1.9f : !Scored && call != Call.Ball && call != Call.Strike && call != Call.Foul ? 1.8f : call == Call.Ball || call == Call.Strike || call == Call.Foul ? 1.3f : 2.6f;
             if (Book.SideChanged) resultLasts += 2f;   // time to read the line score

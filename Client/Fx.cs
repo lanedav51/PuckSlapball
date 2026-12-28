@@ -167,7 +167,7 @@ namespace Slapball.Client
         {
             var colours = new[] { new Color(1f, 0.8f, 0.35f), new Color(1f, 0.4f, 0.35f), new Color(0.45f, 0.75f, 1f), Color.white };
             for (int i = 0; i < 9; i++)
-                Burst(View.ToWorld(new Vector3(Random.Range(-24f, 24f), Random.Range(19f, 30f), Random.Range(36f, 48f))), 110, 11f, 1.9f, 0.4f, 0.5f + i * 0.4f, colours[i % colours.Length]);
+                Burst(View.ToWorld(new Vector3(Random.Range(-30f, 30f), Random.Range(19f, 30f), Random.Range(40f, 52f))), 110, 11f, 1.9f, 0.4f, 0.5f + i * 0.4f, colours[i % colours.Length]);
         }
 
         /// <summary>One puff of sparks, which clears itself away.</summary>
