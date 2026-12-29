@@ -32,12 +32,6 @@ namespace Slapball.Server
             Role = Role.Runner;
             SetOffAt = Time.fixedTime;
             steered = false;
-            // Nobody gets in a runner's way: a fresh body is made for the next pitch, so this needn't be undone.
-            var mine = Body.GetComponentsInChildren<Collider>();
-            foreach (var other in Match.Skaters)
-                if (other != this && other.Ready)
-                    foreach (var theirs in other.Body.GetComponentsInChildren<Collider>())
-                        foreach (var c in mine) Physics.IgnoreCollision(c, theirs);
         }
 
         public Skater(Player player) { Player = player; }
@@ -72,11 +66,12 @@ namespace Slapball.Server
                 Body = Player.PlayerBody;
                 movement = Body != null ? Body.Movement : null;
                 if (!(movement is null)) ByMovement[movement] = this;
+                if (Body != null) Untouchable(Body, true);
             }
             if (ReferenceEquals(Stick, Player.Stick)) return;
             Stick = Player.Stick;
             if (Stick == null) return;
-            LoneStick(Stick, true);
+            Untouchable(Stick, true);
             Before = Now = Read();
             SettledAt = Time.fixedTime + 0.4f;
         }
@@ -147,18 +142,49 @@ namespace Slapball.Server
         public void Release()
         {
             if (!(movement is null)) ByMovement.Remove(movement);
-            if (Stick != null) LoneStick(Stick, false);
+            if (Body != null) Untouchable(Body, false);
+            if (Stick != null) Untouchable(Stick, false);
             Body = null;
             Stick = null;
             movement = null;
         }
 
-        /// <summary>Bats and gloves don't knock each other about.</summary>
-        private static void LoneStick(Stick stick, bool alone)
+        /// <summary>
+        /// The pitcher stays on the mound, whatever they press and wherever the game puts them: past their shuffle there's
+        /// no going.
+        /// </summary>
+        public void KeepToMound()
         {
-            int layer = 1 << LayerMask.NameToLayer("Stick");
-            foreach (var c in stick.GetComponentsInChildren<Collider>(true))
-                c.excludeLayers = alone ? c.excludeLayers | layer : c.excludeLayers & ~layer;
+            const float slack = 0.05f;
+            var rb = Body.Rigidbody;
+            Vector3 off = Position - Station, v = rb.linearVelocity;
+            Vector3 back = new Vector3(Mathf.Clamp(off.x, -Shuffle.x - slack, Shuffle.x + slack) - off.x, 0f, Mathf.Clamp(off.z, -Shuffle.y - slack, Shuffle.y + slack) - off.z);
+            if (back == Vector3.zero) return;
+            rb.position += back;
+            if (v.x * back.x < 0f) v.x = 0f;
+            if (v.z * back.z < 0f) v.z = 0f;
+            rb.linearVelocity = v;
+            if (back.sqrMagnitude < 0.25f) return;
+            // Put back from somewhere else altogether: the ball comes along, and that's not a throw.
+            Stick.Rigidbody.position += back;
+            Before = Now = Read();
+            SettledAt = Time.fixedTime + 0.4f;
+        }
+
+        private static readonly AccessTools.FieldRef<SoftCollider, LayerMask> Pushes = AccessTools.FieldRefAccess<SoftCollider, LayerMask>("layerMask");
+
+        /// <summary>
+        /// Players and their sticks go straight through each other. That's their colliders, and the push the game gives
+        /// people who are merely close.
+        /// </summary>
+        private static void Untouchable(Component thing, bool on)
+        {
+            int people = LayerMask.GetMask("Player", "Player Mesh", "Stick");
+            foreach (var c in thing.GetComponentsInChildren<Collider>(true))
+                c.excludeLayers = on ? c.excludeLayers | people : c.excludeLayers & ~people;
+            // It pushes them off the boards too, which is to stay. Only bodies have one, and as it comes it minds players.
+            foreach (var s in thing.GetComponentsInChildren<SoftCollider>(true))
+                Pushes(s) = on ? Pushes(s) & ~people : Pushes(s) | LayerMask.GetMask("Player");
         }
     }
 
@@ -181,6 +207,7 @@ namespace Slapball.Server
             var body = s.Body;
             var rb = body.Rigidbody;
             var input = s.Player.PlayerInput;
+            if (s.Role == Role.Pitcher && !rb.isKinematic) s.KeepToMound();
             if (rb.isKinematic || input == null || !body.IsUpright || body.KeepUpright.Balance < 0.9f) return;
             float dt = Time.fixedDeltaTime;
             Vector2 keys = input.MoveInput.ServerValue;
@@ -224,6 +251,14 @@ namespace Slapball.Server
 
         internal static bool Ours(Rigidbody rb) =>
             Match.On && rb != null && rb.TryGetComponent<Movement>(out var m) && Skater.ByMovement.ContainsKey(m);
+    }
+
+    /// <summary>No jumping on the mound.</summary>
+    [HarmonyPatch(typeof(PlayerBody), nameof(PlayerBody.Jump))]
+    internal static class JumpPatch
+    {
+        private static bool Prefix(PlayerBody __instance) =>
+            !Match.On || __instance.Movement == null || !Skater.ByMovement.TryGetValue(__instance.Movement, out var s) || s.Role != Role.Pitcher;
     }
 
     /// <summary>Skate edges fight the shuffle.</summary>

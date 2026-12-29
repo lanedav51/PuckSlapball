@@ -100,8 +100,9 @@ namespace Slapball.Server
                 if (s == null || !s.Ready) return;
                 if (Match.Stage != was) { was = Match.Stage; if (was == Stage.Ready) { swingAt = -1f; best = 0f; lead = Random.Range(0.08f, 0.16f); miss = Random.Range(-0.15f, 0.15f); Match.Choose(me.OwnerClientId, Random.Range(0, 5), Random.Range(0, 3), Random.value < 0.25f); } }
                 if (s.Role == Role.Batter) Bat(s);
-                else if (s.Role == Role.Pitcher) Pitch(s);
+                else if (s.Role == Role.Pitcher) { Escape(s, driver); Pitch(s); }
                 else if (s.Role == Role.Runner) Run(s, input);
+                else if (s.Role == Role.Fielder) Crowd(s, input);
                 input.StickRaycastOriginAngleInput.ServerValue = aim;
             }
 
@@ -163,6 +164,42 @@ namespace Slapball.Server
                 input.MoveInput.ServerValue = new Vector2(Mathf.Clamp(off / 15f, -1f, 1f), Time.fixedTime - ran < 0.25f ? 0f : Mathf.Abs(off) > 100f ? 0f : 1f);
             }
 
+            /// <summary>A fielder makes a nuisance of itself: straight at the pitcher, and then stands in them.</summary>
+            private void Crowd(Skater s, PlayerInput input)
+            {
+                if (Match.Pitcher == null || !Match.Pitcher.Ready) return;
+                Vector3 to = Match.Pitcher.Position - s.Position;
+                to.y = 0f;
+                if (to.magnitude < 0.3f && !close) Out.Info("  crowd: stood inside the pitcher");
+                close = to.magnitude < 0.3f;
+                float off = Vector3.SignedAngle(Vector3.ProjectOnPlane(s.Body.Rigidbody.rotation * Vector3.forward, Vector3.up), to, Vector3.up);
+                input.MoveInput.ServerValue = to.magnitude < 0.2f ? Vector2.zero : new Vector2(Mathf.Clamp(off / 15f, -1f, 1f), Mathf.Abs(off) > 60f ? 0f : 1f);
+            }
+
+            private bool close;
+            private float worst, antic;
+
+            /// <summary>And the pitcher does all it can to get off the mound: the keys, jumping, a shove, and the game putting it somewhere else.</summary>
+            private void Escape(Skater s, BotInputDriver driver)
+            {
+                var rb = s.Body.Rigidbody;
+                Vector3 off = s.Position - s.Station;
+                worst = Mathf.Max(worst, new Vector2(off.x, off.z).magnitude);
+                if (off.y > 0.6f + s.Body.Hover.TargetDistance) Out.Warning($"odd: the pitcher's in the air, {off.y:0.00} m up");
+                me.PlayerInput.MoveInput.ServerValue = new Vector2(Mathf.Sin(Time.fixedTime * 2f), Mathf.Cos(Time.fixedTime * 1.3f));
+                if (Time.fixedTime < antic) return;
+                antic = Time.fixedTime + 4f;
+                foreach (var c in s.Body.GetComponentsInChildren<SoftCollider>(true)) Out.Info($"  masks: soft {((LayerMask)AccessTools.Field(typeof(SoftCollider), "layerMask").GetValue(c)).value:x}");
+                Out.Info($"  masks: aim {((LayerMask)AccessTools.Field(typeof(StickPositioner), "raycastLayerMask").GetValue(me.StickPositioner)).value:x}, player {LayerMask.GetMask("Player"):x} mesh {LayerMask.GetMask("Player Mesh"):x} stick {LayerMask.GetMask("Stick"):x} boards {LayerMask.GetMask("Boards"):x} ice {LayerMask.GetMask("Ice"):x}, height {off.y:0.00}");
+                Out.Info($"  mound: furthest off it {worst:0.00} m");
+                if (worst > 1f) Out.Warning($"odd: the pitcher got {worst:0.00} m from the mound");
+                worst = 0f;
+                int what = Random.Range(0, 3);
+                if (what == 0) driver.Jump();
+                else if (what == 1) rb.AddForce(new Vector3(Random.Range(-8f, 8f), 0f, Random.Range(-8f, 8f)), ForceMode.VelocityChange);
+                else rb.position += new Vector3(6f, 0f, 9f);
+            }
+
             private void Pitch(Skater s)
             {
                 if (Match.Stage != Stage.Ready) { aim = Vector2.MoveTowards(aim, new Vector2(-20f, 0f), 120f * Time.fixedDeltaTime); swingAt = -1f; Match.Hold(me.OwnerClientId, Grip.Released); return; }
@@ -193,6 +230,17 @@ namespace Slapball.Server
     internal static class SomeoneListening
     {
         private static void Prefix() => ((HashSet<ulong>)AccessTools.Field(typeof(Net), "listeners").GetValue(null)).Add(987654321UL);
+    }
+
+    /// <summary>Nobody should ever touch anybody.</summary>
+    [HarmonyPatch(typeof(PlayerBody), "OnCollisionEnter")]
+    internal static class LogBumps
+    {
+        private static void Prefix(PlayerBody __instance, Collision collision)
+        {
+            var other = collision.rigidbody;
+            if (other != null && (other.GetComponent<PlayerBody>() || other.GetComponent<Stick>())) TestBots.Out.Warning($"odd: {__instance.name} bumped {other.name}");
+        }
     }
 
     [HarmonyPatch(typeof(Contact), nameof(Contact.Hit))]
