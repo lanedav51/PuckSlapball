@@ -39,7 +39,7 @@ namespace Slapball.Client
         private static Setup Setup => new Setup { Kind = View.Now.Kind };
         private static string Key(UnityEngine.InputSystem.InputAction action, string otherwise)
         {
-            string name = action != null ? UnityEngine.InputSystem.InputActionRebindingExtensions.GetBindingDisplayString(action) : null;
+            string name = action != null ? UnityEngine.InputSystem.InputActionRebindingExtensions.GetBindingDisplayString(action).Trim(' ', '+') : null;
             return string.IsNullOrEmpty(name) ? otherwise : name == "LMB" ? "left click" : name == "RMB" ? "right click" : name;
         }
 

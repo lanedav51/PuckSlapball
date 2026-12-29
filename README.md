@@ -28,6 +28,8 @@ Once both are on the Workshop, put their ids in `server_config.json` instead, wi
 
 Join Red or Blue, and the menu comes up. Whoever's been there longest picks (the wheel, or left and right, changes what's picked; up and down go between rows; click plays), and M brings the menu back, twice if there's something on.
 
+On a server with the mode switcher, its menu (F4) has the settings instead, and it says what's next (`Server/Hosted.cs`).
+
 - **Game**: 1, 3, 5, 7 or 9 innings, and whether you start batting or pitching. With players on both sides, it's which side bats first.
 - **Hitting**: Easy, Normal or Hard, for players only. Easy lets you swing well over or under the ball and still hit it; on Hard the bat's only as big as it looks, and the pitching's faster with more break.
 - **Practice**: batting or pitching, for as long as you like.

@@ -39,8 +39,6 @@ namespace Slapball.Server
         private static int told;                    // where the runner was heading when the players last heard
 
         public static Setup Setup { get; private set; }
-        /// <summary>Who asked for this mode, if anybody did (the mode switcher says): the choosing's theirs.</summary>
-        public static ulong Host { get; set; } = Protocol.Nobody;
         private static readonly List<Entry> entries = new List<Entry>();
         public static IReadOnlyList<Entry> Entries => entries;
         private static int up = -1;                 // whose go at the challenge it is
@@ -85,7 +83,7 @@ namespace Slapball.Server
             if (!Field.Build()) return;
             Setup = Usual;
             if (chosen.HasValue) Begin(chosen.Value); else OpenMenu();
-            Say("Welcome to Frostline Park! Swing your stick to bat. On the mound, choose a pitch with the scroll wheel, then hold left click, swing the ball and let go. M brings back the menu.");
+            Say("Welcome to Frostline Park! Swing your stick to bat. On the mound, choose a pitch with the scroll wheel, then hold left click, swing the ball and let go." + (Hosted.Led ? "" : " M brings back the menu."));
         }
 
         private static Setup Usual => new Setup { Innings = (byte)Mathf.Clamp(Rules.Now.Innings, 1, 9), Hitting = (byte)Mathf.Clamp(Rules.Now.Hitting, 0, 2) };
@@ -114,8 +112,8 @@ namespace Slapball.Server
         {
             get
             {
+                if (Hosted.Led) return Protocol.Nobody - 1;     // there's another menu for that
                 if (Stage == Stage.Menu && Time.time - menuSince > 45f) return Protocol.Nobody;
-                if (Host != Protocol.Nobody && Net.Hears(Host) && skaters.Exists(s => s.Id == Host)) return Host;
                 ulong first = Protocol.Nobody;
                 foreach (var s in skaters) if (s.Id < first && Net.Hears(s.Id)) first = s.Id;
                 return first;
@@ -223,6 +221,7 @@ namespace Slapball.Server
                     break;
                 case Stage.Menu:
                     if (skaters.Count == 0) { menuSince = Time.time; break; }
+                    if (Hosted.Led) { Begin(Setup); break; }         // they'd all gone, and now somebody's here
                     ApplySwaps();
                     int blues = 0, reds = 0;
                     foreach (var s in skaters)
@@ -255,7 +254,7 @@ namespace Slapball.Server
                     if (Book.Over || ChallengeOver) GameOver(); else NextPitch();
                     break;
                 case Stage.GameOver:
-                    if (since > 10f) OpenMenu();
+                    if (since > (Hosted.Led ? Hosted.Patience : 10f)) { if (Hosted.Led) Begin(Setup); else OpenMenu(); }
                     break;
             }
         }
